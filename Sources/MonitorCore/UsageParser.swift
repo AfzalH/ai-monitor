@@ -114,6 +114,7 @@ public enum UsageParser {
         var groups = root["groups"] as? [[String: Any]] ?? []
         if !groups.contains(where: { ($0["buckets"] as? [Any])?.isEmpty == false }) { groups = [["buckets": root["buckets"] ?? []]] }
         var windows: [QuotaWindow] = []
+        var families: [String] = [], ranks: [String: Int] = [:]
         for group in groups {
             let groupName = (group["displayName"] as? String)?.trimmingCharacters(in: .whitespacesAndNewlines)
             for bucket in group["buckets"] as? [[String: Any]] ?? [] {
@@ -123,7 +124,8 @@ public enum UsageParser {
                 let family = id.hasPrefix("gemini-argon-") || id.hasPrefix("gemini-carbon-") ? (groupName?.isEmpty == false ? groupName! : "Gemini")
                     : id.hasPrefix("gemini-") ? "Gemini" : id.hasPrefix("3p-") ? "Claude & GPT"
                     : groupName?.isEmpty == false ? groupName! : id
-                let period = switch bucket["window"] as? String {
+                let window = bucket["window"] as? String
+                let period = switch window {
                 case "5h": "5 hours"
                 case "weekly": "Weekly"
                 default: (bucket["displayName"] as? String)?.trimmingCharacters(in: .whitespacesAndNewlines) ?? "Quota"
@@ -133,9 +135,12 @@ public enum UsageParser {
                 // An untouched bucket reports a rolling reset that moves with every request.
                 let untouched = left >= 1 && bucket["description"] == nil
                 windows.append(QuotaWindow(label, used: (1 - min(1, max(0, left))) * 100, resetsAt: untouched ? nil : date(bucket["resetTime"])))
+                if !families.contains(family) { families.append(family) }
+                ranks[label] = families.firstIndex(of: family)! * 3 + (window == "5h" ? 0 : window == "weekly" ? 1 : 2)
             }
         }
-        return windows
+        // Match the other providers: each family shows its 5-hour limit before its weekly one.
+        return windows.enumerated().sorted { (ranks[$0.element.label]!, $0.offset) < (ranks[$1.element.label]!, $1.offset) }.map(\.element)
     }
     public static func resets(_ data: Data) throws -> ResetCredits {
         let root = try object(data)

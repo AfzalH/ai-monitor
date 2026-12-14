@@ -18,11 +18,11 @@ private let summary = #"""
 
 @Test func antigravitySummaryBecomesFamilyWindows() throws {
     let result = try UsageParser.parse(Data(summary.utf8), provider: .antigravity)
-    #expect(result.windows.map(\.label) == ["Gemini · Weekly", "Gemini · 5 hours", "Claude & GPT · Weekly", "Claude & GPT · 5 hours", "Gemini 4 Argon · Weekly"])
-    #expect(abs(result.windows[0].used - 33.4779) < 0.001)
-    #expect(result.windows[0].resetsAt == ISO8601DateFormatter().date(from: "2026-11-28T10:03:05Z"))
+    #expect(result.windows.map(\.label) == ["Gemini · 5 hours", "Gemini · Weekly", "Claude & GPT · 5 hours", "Claude & GPT · Weekly", "Gemini 4 Argon · Weekly"])
+    #expect(abs(result.windows[1].used - 33.4779) < 0.001)
+    #expect(result.windows[1].resetsAt == ISO8601DateFormatter().date(from: "2026-11-28T10:03:05Z"))
     // Untouched buckets report a rolling reset, which is not a real reset time.
-    #expect(result.windows[2].used == 0 && result.windows[2].resetsAt == nil)
+    #expect(result.windows[3].used == 0 && result.windows[3].resetsAt == nil)
 }
 
 @Test func antigravityEmptySummaryIsRejected() {
