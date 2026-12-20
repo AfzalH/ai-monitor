@@ -6,7 +6,7 @@ A native macOS menu bar app for multiple Claude, Codex through ChatGPT, OpenCode
 
 [Download QuotaBar for AI for macOS](https://github.com/AfzalH/ai-monitor/releases/download/v0.1.25/QuotaBar-for-AI-0.1.25.zip)
 
-Previously named AI Monitor. The current GitHub release is v0.1.25, build 26. The separate Mac App Store version, 1.0.0 build 20, is awaiting Apple review.
+Previously named AI Monitor. The current GitHub release is v0.1.25, build 26. The Mac App Store uses a separate version number.
 
 1. Download and unzip **QuotaBar-for-AI-0.1.25.zip**.
 2. Drag **QuotaBar for AI.app** into **Applications**.
