@@ -59,6 +59,9 @@ struct Keychain: CredentialVault {
     @Published var demo = false
     @Published private var menuAccountChoices: [String: Bool]?
     @Published private var menuAccountPrefixes: [String: String]
+    @Published var compactMenuQuota: Bool {
+        didSet { defaults.set(compactMenuQuota, forKey: "compactMenuQuota") }
+    }
     private let defaults: UserDefaults
     private var accountAttempts: [UUID: Date] = [:]
     private var inFlight: Set<UUID> = []
@@ -79,6 +82,7 @@ struct Keychain: CredentialVault {
     init(file: URL? = nil, client: UsageClient = UsageClient(), vault: any CredentialVault = MigratingCredentialVault(), now: @escaping () -> Date = Date.init, defaults: UserDefaults = .standard) {
         self.client = client; self.vault = vault; self.now = now
         self.defaults = defaults
+        compactMenuQuota = defaults.bool(forKey: "compactMenuQuota")
         menuAccountChoices = defaults.dictionary(forKey: "menuAccountChoices") as? [String: Bool]
         menuAccountPrefixes = defaults.dictionary(forKey: "menuAccountPrefixes") as? [String: String] ?? [:]
         self.file = file ?? FileManager.default.urls(for: .applicationSupportDirectory, in: .userDomainMask)[0]
@@ -336,8 +340,9 @@ struct Keychain: CredentialVault {
             let value: String
             if demo { value = "Demo" }
             else if errors[account.id] != nil { value = "!" }
-            else if let remaining = snapshots[account.id]?.windows.map(\.remaining).min() { value = "\(Int(remaining))%" }
-            else { value = "--" }
+            else if let remaining = snapshots[account.id]?.windows.map(\.remaining).min() {
+                value = compactMenuQuota && remaining >= 50 ? "∞" : "\(Int(remaining))%"
+            } else { value = "--" }
             return prefix.isEmpty ? value : prefix + " " + value
         }.joined(separator: " · ")
     }

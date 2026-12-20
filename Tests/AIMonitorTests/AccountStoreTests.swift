@@ -369,6 +369,14 @@ private actor ProviderMenuTransport: UsageTransport {
     store.setMenuPrefix("x1", for: first)
     store.setMenuPrefix("x2", for: second)
     #expect(store.menuLabel == "x1 80% · x2 50%")
+    store.compactMenuQuota = true
+    #expect(store.menuLabel == "x1 ∞ · x2 ∞")
+    #expect(AccountStore(file: file, vault: vault, defaults: defaults).compactMenuQuota)
+    try store.save(account: second, credential: Credential(kind: .bearer, secret: second.name),
+                   snapshot: UsageSnapshot(plan: "Plan", windows: [QuotaWindow("Weekly", used: 51)]))
+    #expect(store.menuLabel == "x1 ∞ · x2 49%")
+    store.compactMenuQuota = false
+    #expect(store.menuLabel == "x1 80% · x2 49%")
     await store.refreshMenuAccounts()
     #expect(await transport.accounts == ["Bearer Codex main", "Bearer Codex backup"])
     try store.moveAccount(second, by: -1)

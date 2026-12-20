@@ -20,7 +20,7 @@ See [GitHub Releases](https://github.com/AfzalH/ai-monitor/releases) for release
 
 ## Screenshots
 
-See remaining quota for your selected accounts directly in the macOS menu bar.
+Click the menu bar icon to open or close the dashboard. In Settings, enable **Show ∞ in the menu bar when 50% or more remains** to see exact percentages only below 50%.
 
 <img src="docs/images/menu-bar.png" alt="QuotaBar for AI gauge icon in the macOS menu bar with two accounts showing 95% and 79% remaining" width="366">
 

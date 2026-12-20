@@ -26,6 +26,7 @@ import MonitorCore
             button.imagePosition = .imageLeading
             button.target = self
             button.action = #selector(toggle)
+            button.sendAction(on: .leftMouseDown)
             button.setAccessibilityLabel("QuotaBar for AI")
         }
         updateTitle()
@@ -81,10 +82,13 @@ import MonitorCore
         // The first measured content height opens the panel, avoiding a flash
         // at maximum height before a short list has been laid out.
     }
+    private var buttonFrame: NSRect? {
+        guard let button = item.button, let window = button.window else { return nil }
+        return window.convertToScreen(button.convert(button.bounds, to: nil))
+    }
+
     private func position(_ panel: NSPanel, height: CGFloat) {
-        guard let button = item.button, let window = button.window,
-              let screen = window.screen ?? screen else { return }
-        let anchor = window.convertToScreen(button.convert(button.bounds, to: nil))
+        guard let anchor = buttonFrame, let screen = item.button?.window?.screen ?? screen else { return }
         let bounds = screen.visibleFrame
         let size = NSSize(width: min(520, bounds.width), height: min(height, bounds.height))
         let frame = PopoutPlacement.frame(size: size, anchor: anchor, screen: bounds)
@@ -102,11 +106,19 @@ import MonitorCore
             if event.type == .keyDown {
                 if event.keyCode == 53 { self.close(); return nil }
             } else if event.window !== self.panel && event.window !== self.item.button?.window {
-                self.close()
+                self.dismissOutsideButton()
             }
             return event
         }
-        globalMonitor = NSEvent.addGlobalMonitorForEvents(matching: [.leftMouseDown, .rightMouseDown]) { [weak self] _ in self?.close() }
+        globalMonitor = NSEvent.addGlobalMonitorForEvents(matching: [.leftMouseDown, .rightMouseDown]) { [weak self] _ in
+            self?.dismissOutsideButton()
+        }
+    }
+    private func dismissOutsideButton() {
+        // A status item click can arrive through the menu bar host window.
+        // Leave that click to the button so it toggles the panel exactly once.
+        guard buttonFrame?.contains(NSEvent.mouseLocation) != true else { return }
+        close()
     }
     private func close() {
         for observer in dismissalObservers {

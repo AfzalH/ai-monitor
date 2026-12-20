@@ -79,6 +79,7 @@ struct SettingsView: View {
                 Slider(value: $heightPercent, in: 30...90, step: 10)
                 Text("\(Int(heightPercent))%").monospacedDigit().frame(width: 40)
             }
+            Toggle("Show ∞ in the menu bar when 50% or more remains", isOn: $store.compactMenuQuota)
             Text("Select Menu bar beside each account to show its remaining quota. Selected accounts refresh every minute; Claude checks at most every five minutes and pauses longer if throttled.")
                 .font(.caption).foregroundStyle(.secondary)
             Toggle("Launch at login", isOn: $loginEnabled).onChange(of: loginEnabled) { _, enabled in
