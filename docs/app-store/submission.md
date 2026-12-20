@@ -46,3 +46,5 @@ Version 1.0.1 build 23 (matching Developer ID 0.1.23, adding Antigravity) was ar
 On 24 November 2026 App Review rejected 1.0.1 (23) under guideline 4 (Design) because sign-in opened the default web browser; Apple accepts browser sign-in only through `ASWebAuthenticationSession`. Build 24 opens the Claude, Codex and Antigravity sign-in pages in `ASWebAuthenticationSession`; the loopback callback server still receives the code and dismisses the session. A sandboxed development build was tested end to end before upload. Build 24 was uploaded with `xcodebuild -exportArchive` at 20:37 CET, attached to 1.0.1, a reply was posted in the Resolution Center thread, and submission `2b96f0ff-46cc-482c-bdf4-30dd26719bea` was resubmitted.
 
 On 20 December 2026, App Store Connect showed 1.0.1 (24) as Ready for Distribution. Version 1.0.2 was created on record 6824478425 with automatic release after approval. Build 26 corresponds to the changes in the notarized 0.1.25 release.
+
+On 20 December 2026 at 10:00 CET, macOS 1.0.2 (26) was submitted for App Review. App Store Connect confirmed Waiting for Review with automatic release after approval enabled.
