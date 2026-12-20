@@ -4,11 +4,11 @@ A native macOS menu bar app for multiple Claude, Codex through ChatGPT, OpenCode
 
 ## Install
 
-[Download QuotaBar for AI for macOS](https://github.com/AfzalH/ai-monitor/releases/download/v0.1.25/QuotaBar-for-AI-0.1.25.zip)
+[Download QuotaBar for AI for macOS](https://github.com/AfzalH/ai-monitor/releases/download/v0.1.26/QuotaBar-for-AI-0.1.26.zip)
 
-Previously named AI Monitor. The current GitHub release is v0.1.25, build 26. The Mac App Store uses a separate version number.
+Previously named AI Monitor. The current GitHub release is v0.1.26, build 27. The Mac App Store uses a separate version number.
 
-1. Download and unzip **QuotaBar-for-AI-0.1.25.zip**.
+1. Download and unzip **QuotaBar-for-AI-0.1.26.zip**.
 2. Drag **QuotaBar for AI.app** into **Applications**.
 3. Open **QuotaBar for AI** and click the gauge icon in the menu bar to add your accounts.
 
@@ -37,6 +37,8 @@ Expand an account to see additional limits, such as OpenCode Go's monthly quota.
 <img src="docs/images/expanded-limits.png" alt="Expanded OpenCode Go account showing five-hour, weekly, and monthly limits" width="520">
 
 ## Build from source
+
+For local builds, use an Apple Development certificate from Xcode. You can reuse the certificate you use for other apps. QuotaBar keeps its own bundle identifier and Keychain entries.
 
 ```sh
 cp .env.example .env   # optional: set ANTIGRAVITY_CLIENT_SECRET to enable Antigravity
@@ -88,9 +90,11 @@ The app builds locally and has automated parser, request-scope, persistence, and
 
 Provider usage routes are mostly undocumented and can change. An unsupported response shows an error instead of zero usage. Failed refreshes preserve the previous snapshot and mark it stale. Optional Codex reset-credit failures do not hide working quota data. Missing reset times stay unknown.
 
-The build script produces a universal Apple Silicon and Intel app, then signs it with a Developer ID Application certificate, hardened runtime, and a secure timestamp. It uses the same signing approach as `~/voice`, without that app's microphone or Apple Events entitlements. Set `CODESIGN_IDENTITY` to select a certificate, or `CODESIGN_IDENTITY=-` for an explicit local ad-hoc build. Set `AI_MONITOR_ARCHS=arm64` to build only for Apple Silicon.
+The build script produces a universal Apple Silicon and Intel app with hardened runtime. It prefers Developer ID Application for distribution and falls back to Apple Development for local use. To pin a certificate, set `CODESIGN_IDENTITY` to its SHA-1 from `security find-identity -v -p codesigning`. Set `AI_MONITOR_ARCHS=arm64` to build only for Apple Silicon.
 
-To notarize the signed app and produce a distributable ZIP:
+After switching from an ad-hoc build, macOS may ask for access to each saved account. Choose **Always Allow** for your trusted build to remember access across rebuilds with the same signing identity. Avoid `CODESIGN_IDENTITY=-` for regular use because ad-hoc signatures can trigger fresh prompts whenever the executable changes.
+
+To notarize a Developer ID Application build and produce a distributable ZIP:
 
 ```sh
 ./scripts/notarize.sh
