@@ -3,24 +3,22 @@ import SwiftUI
 import Combine
 import MonitorCore
 
-/// Explicit status-item placement avoids MenuBarExtra's fixed edge alignment.
-@MainActor final class StatusBarController: NSObject {
+@MainActor final class StatusBarController: NSObject, NSPopoverDelegate {
     private let store: AccountStore
     private let item: NSStatusItem
-    private var panel: QuotaPanel?
+    let popover = NSPopover()
     private var settingsWindow: NSWindow?
     let settingsNavigation = SettingsNavigation()
     private var subscription: AnyCancellable?
     private var menuMonitor: MenuBarRefreshScheduler?
-    private var localMonitor: Any?
-    private var globalMonitor: Any?
-    private var dismissalObservers: [NSObjectProtocol] = []
-    private var screen: NSScreen?
+    private var clickMonitors: [Any] = []
 
     init(store: AccountStore) {
         self.store = store
         item = NSStatusBar.system.statusItem(withLength: NSStatusItem.variableLength)
         super.init()
+        popover.behavior = .transient
+        popover.delegate = self
         if let button = item.button {
             button.image = MenuBarIcon.gauge
             button.imagePosition = .imageLeading
@@ -37,100 +35,94 @@ import MonitorCore
     }
     private func updateTitle() {
         item.button?.title = store.menuLabel.isEmpty ? "" : " " + store.menuLabel
-        if let panel, panel.isVisible {
-            item.button?.window?.contentView?.layoutSubtreeIfNeeded()
-            position(panel, height: panel.frame.height)
+        if popover.isShown, let button = item.button {
+            button.window?.contentView?.layoutSubtreeIfNeeded()
+            popover.positioningRect = button.bounds
         }
     }
 
     @objc func toggle() {
-        if panel != nil { close(); return }
-        guard let button = item.button, let window = button.window else { return }
-        screen = window.screen ?? NSScreen.main
-        guard let screen else { return }
-        let panel = QuotaPanel(contentRect: NSRect(x: 0, y: 0, width: 520, height: 240),
-                               styleMask: [.borderless, .nonactivatingPanel], backing: .buffered, defer: false)
-        panel.isReleasedWhenClosed = false
-        panel.isFloatingPanel = true
-        panel.level = .popUpMenu
-        panel.hasShadow = true
-        panel.isOpaque = false
-        panel.backgroundColor = .clear
-        panel.collectionBehavior = [.transient, .fullScreenAuxiliary, .moveToActiveSpace]
-        self.panel = panel
-        let dashboard = DashboardView(screenHeight: screen.visibleFrame.height,
-                                      settingsAction: { [weak self] in self?.openSettings() },
-                                      reconnectAction: { [weak self] account in self?.reconnect(account) },
-                                      heightChanged: { [weak self, weak panel] height in
-            Task { @MainActor in
-                guard let self, let panel, self.panel === panel else { return }
-                self.position(panel, height: height)
-                if !panel.isVisible {
-                    panel.makeKeyAndOrderFront(nil)
-                    self.installDismissal()
-                    Task { await self.store.refresh(onOpen: true) }
+        if popover.isShown { close(); return }
+        guard let button = item.button, let screen = button.window?.screen ?? NSScreen.main else { return }
+        let dashboard = DashboardView(
+            screenHeight: screen.visibleFrame.height,
+            settingsAction: { [weak self] in self?.openSettings() },
+            reconnectAction: { [weak self] account in self?.reconnect(account) },
+            heightChanged: { [weak self] height in
+                Task { @MainActor in
+                    guard let self, self.popover.isShown else { return }
+                    self.popover.contentSize = NSSize(width: 520, height: height)
                 }
             }
-        }).environmentObject(store)
-        let hosting = NSHostingView(rootView: dashboard)
+        ).environmentObject(store)
+        let hosting = NSHostingController(rootView: dashboard)
         hosting.sizingOptions = []
-        hosting.wantsLayer = true
-        hosting.layer?.cornerRadius = 12
-        hosting.layer?.masksToBounds = true
-        panel.contentView = hosting
-        hosting.layoutSubtreeIfNeeded()
-        // The first measured content height opens the panel, avoiding a flash
-        // at maximum height before a short list has been laid out.
-    }
-    private var buttonFrame: NSRect? {
-        guard let button = item.button, let window = button.window else { return nil }
-        return window.convertToScreen(button.convert(button.bounds, to: nil))
+        popover.contentViewController = hosting
+        hosting.view.layoutSubtreeIfNeeded()
+        popover.contentSize = hosting.view.fittingSize
+        popover.show(relativeTo: button.bounds, of: button, preferredEdge: .minY)
+        if popover.isShown { monitorOutsideClicks() }
+        Task { await store.refresh(onOpen: true) }
     }
 
-    private func position(_ panel: NSPanel, height: CGFloat) {
-        guard let anchor = buttonFrame, let screen = item.button?.window?.screen ?? screen else { return }
-        let bounds = screen.visibleFrame
-        let size = NSSize(width: min(520, bounds.width), height: min(height, bounds.height))
-        let frame = PopoutPlacement.frame(size: size, anchor: anchor, screen: bounds)
-        panel.setFrame(frame, display: true)
-    }
-    private func installDismissal() {
-        dismissalObservers.append(NSWorkspace.shared.notificationCenter.addObserver(forName: NSWorkspace.didActivateApplicationNotification, object: nil, queue: .main) { [weak self] _ in
-            MainActor.assumeIsolated { self?.close() }
-        })
-        dismissalObservers.append(NotificationCenter.default.addObserver(forName: NSApplication.didChangeScreenParametersNotification, object: nil, queue: .main) { [weak self] _ in
-            MainActor.assumeIsolated { self?.close() }
-        })
-        localMonitor = NSEvent.addLocalMonitorForEvents(matching: [.leftMouseDown, .rightMouseDown, .keyDown]) { [weak self] event in
-            guard let self else { return event }
-            if event.type == .keyDown {
-                if event.keyCode == 53 { self.close(); return nil }
-            } else if event.window !== self.panel && event.window !== self.item.button?.window {
-                self.dismissOutsideButton()
+    private func monitorOutsideClicks() {
+        // A menu bar agent can stay inactive while another app receives the click.
+        let clicks: NSEvent.EventTypeMask = [.leftMouseDown, .rightMouseDown, .otherMouseDown]
+        if let monitor = NSEvent.addGlobalMonitorForEvents(matching: clicks, handler: { [weak self] _ in
+            self?.dismissIfOutside(at: NSEvent.mouseLocation)
+        }) {
+            clickMonitors.append(monitor)
+        }
+        if let monitor = NSEvent.addLocalMonitorForEvents(matching: clicks, handler: { [weak self] event in
+            if let window = event.window {
+                self?.dismissIfOutside(at: window.convertPoint(toScreen: event.locationInWindow))
+            } else {
+                self?.dismissIfOutside(at: event.locationInWindow)
             }
             return event
-        }
-        globalMonitor = NSEvent.addGlobalMonitorForEvents(matching: [.leftMouseDown, .rightMouseDown]) { [weak self] _ in
-            self?.dismissOutsideButton()
+        }) {
+            clickMonitors.append(monitor)
         }
     }
-    private func dismissOutsideButton() {
-        // A status item click can arrive through the menu bar host window.
-        // Leave that click to the button so it toggles the panel exactly once.
-        guard buttonFrame?.contains(NSEvent.mouseLocation) != true else { return }
+
+    func dismissIfOutside(at point: NSPoint) {
+        guard popover.isShown, let window = popover.contentViewController?.view.window,
+              !window.frame.contains(point) else { return }
+        // Let the status button toggle once, without reopening after dismissal.
+        if let button = item.button, let host = button.window,
+           host.convertToScreen(button.convert(button.bounds, to: nil)).contains(point) { return }
         close()
     }
-    private func close() {
-        for observer in dismissalObservers {
-            NSWorkspace.shared.notificationCenter.removeObserver(observer)
-            NotificationCenter.default.removeObserver(observer)
+
+    func popoverDidShow(_ notification: Notification) {
+        guard let window = popover.contentViewController?.view.window else { return }
+        for name in [NSWindow.didMoveNotification, NSWindow.didResizeNotification] {
+            NotificationCenter.default.addObserver(self, selector: #selector(fitPopover),
+                                                   name: name, object: window)
         }
-        dismissalObservers.removeAll()
-        if let localMonitor { NSEvent.removeMonitor(localMonitor); self.localMonitor = nil }
-        if let globalMonitor { NSEvent.removeMonitor(globalMonitor); self.globalMonitor = nil }
-        panel?.orderOut(nil)
-        panel = nil
+        fitPopover()
     }
+
+    func popoverWillClose(_ notification: Notification) {
+        clickMonitors.forEach { NSEvent.removeMonitor($0) }
+        clickMonitors.removeAll()
+        for name in [NSWindow.didMoveNotification, NSWindow.didResizeNotification] {
+            NotificationCenter.default.removeObserver(self, name: name, object: nil)
+        }
+    }
+
+    @objc private func fitPopover() {
+        // Preserve AppKit's arrow placement unless the bubble crosses a display edge.
+        guard let screen = item.button?.window?.screen,
+              let window = popover.contentViewController?.view.window else { return }
+        let origin = PopoutPlacement.origin(frame: window.frame, screen: screen.visibleFrame)
+        if origin != window.frame.origin { window.setFrameOrigin(origin) }
+    }
+
+    private func close() {
+        popover.performClose(nil)
+    }
+
     func shutdown() {
         close()
         settingsWindow?.close()
@@ -160,14 +152,10 @@ import MonitorCore
     }
 }
 
-private final class QuotaPanel: NSPanel {
-    override var canBecomeKey: Bool { true }
-}
-
 enum PopoutPlacement {
-    static func frame(size: NSSize, anchor: NSRect, screen: NSRect) -> NSRect {
-        let x = max(screen.minX, min(anchor.midX - size.width / 2, screen.maxX - size.width))
-        let top = min(screen.maxY, anchor.minY)
-        return NSRect(x: x, y: max(screen.minY, top - size.height), width: size.width, height: size.height)
+    static func origin(frame: NSRect, screen: NSRect) -> NSPoint {
+        let inset = min(8, max(0, (screen.width - frame.width) / 2))
+        let x = max(screen.minX + inset, min(frame.minX, screen.maxX - inset - frame.width))
+        return NSPoint(x: x, y: frame.minY)
     }
 }

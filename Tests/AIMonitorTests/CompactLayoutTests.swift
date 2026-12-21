@@ -15,14 +15,13 @@ import MonitorCore
 
 import AppKit
 
-@Test func popoutCentersAndClampsToEitherScreenEdge() {
+@Test func popoutPreservesNativePlacementAndFitsStatusDisplay() {
     let screen = NSRect(x: 100, y: 50, width: 1200, height: 800)
-    let size = NSSize(width: 520, height: 300)
-    func frame(_ x: CGFloat) -> NSRect {
-        PopoutPlacement.frame(size: size, anchor: NSRect(x: x, y: 850, width: 60, height: 24), screen: screen)
+    func origin(_ x: CGFloat, width: CGFloat = 520) -> NSPoint {
+        PopoutPlacement.origin(frame: NSRect(x: x, y: 550, width: width, height: 300), screen: screen)
     }
-    #expect(frame(600).midX == 630)
-    #expect(frame(1250).maxX == screen.maxX)
-    #expect(frame(100).minX == screen.minX)
-    #expect(frame(600).maxY == screen.maxY)
+    #expect(origin(370) == NSPoint(x: 370, y: 550))
+    #expect(origin(1250).x + 520 == screen.maxX - 8)
+    #expect(origin(0).x == screen.minX + 8)
+    #expect(origin(0, width: 1200).x == screen.minX)
 }

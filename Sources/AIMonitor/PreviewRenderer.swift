@@ -3,7 +3,7 @@ import AppKit
 
 @MainActor enum PreviewRenderer {
     static func write(to path: String, store: AccountStore) throws {
-        let content = DashboardView().environmentObject(store).frame(width: 520).environment(\.colorScheme, .light)
+        let content = DashboardView().background(Color(nsColor: .windowBackgroundColor)).environmentObject(store).frame(width: 520).environment(\.colorScheme, .light)
         let hosting = NSHostingView(rootView: content)
         let size = hosting.fittingSize
         let window = NSWindow(contentRect: NSRect(origin: .zero, size: size), styleMask: [.borderless], backing: .buffered, defer: false)

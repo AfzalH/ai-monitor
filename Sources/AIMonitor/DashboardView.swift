@@ -72,7 +72,6 @@ struct DashboardView: View {
             }.buttonStyle(.plain).font(.system(size: 12)).padding(.horizontal, 16).frame(height: 36)
         }
         .frame(width: 520, height: popoverHeight)
-        .background(Color(nsColor: .windowBackgroundColor))
         .onChange(of: measuredHeight, initial: true) { _, height in
             if let height { heightChanged?(height) }
         }
@@ -150,8 +149,8 @@ struct AccountCard: View {
             }.frame(maxWidth: .infinity, alignment: .leading)
         }
         .padding(12)
-        .background(Color(nsColor: .controlBackgroundColor), in: RoundedRectangle(cornerRadius: 10))
-        .overlay(RoundedRectangle(cornerRadius: 10).strokeBorder(Color.primary.opacity(0.07)))
+        .background(Color.primary.opacity(0.055), in: RoundedRectangle(cornerRadius: 14))
+        .overlay(RoundedRectangle(cornerRadius: 14).strokeBorder(Color.primary.opacity(0.07)))
     }
     private func updatedTime(_ snapshot: UsageSnapshot) -> some View {
         TimelineView(.periodic(from: .now, by: 60)) { context in

@@ -180,23 +180,37 @@ import SwiftUI
     #expect(measured == 400)
 }
 
-@Test @MainActor func nativeStatusItemOpensMeasuredPanelAndTogglesClosed() async throws {
+@Test @MainActor func nativeStatusItemOpensMeasuredPopoverAndTogglesClosed() async throws {
     _ = NSApplication.shared
     let file = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString).appendingPathComponent("accounts.json")
     let store = AccountStore(file: file, vault: MemoryVault())
     store.showDemo()
     let controller = StatusBarController(store: store)
     defer { controller.shutdown() }
+    // Allow AppKit to attach the status button to the menu bar before anchoring.
+    try await Task.sleep(for: .milliseconds(150))
     controller.toggle()
     for _ in 0..<10 { try await Task.sleep(for: .milliseconds(30)) }
-    let visible = NSApp.windows.filter { $0.isVisible && String(describing: type(of: $0)) == "QuotaPanel" }
-    #expect(visible.count == 1)
-    if let panel = visible.first {
-        #expect(panel.frame.height > 100)
-        #expect(panel.frame.width == 520)
-        controller.toggle()
-        #expect(!panel.isVisible)
-    }
+    let popover = controller.popover
+    #expect(popover.isShown)
+    #expect(popover.behavior == .transient)
+    #expect(popover.contentSize.height > 100)
+    #expect(popover.contentSize.width == 520)
+    let window = try #require(popover.contentViewController?.view.window)
+    #expect(window.isVisible)
+    let frame = window.frame
+    controller.dismissIfOutside(at: NSPoint(x: frame.midX, y: frame.midY))
+    #expect(popover.isShown)
+    controller.dismissIfOutside(at: NSPoint(x: frame.midX, y: frame.minY - 10))
+    for _ in 0..<30 where popover.isShown { try await Task.sleep(for: .milliseconds(20)) }
+    #expect(!popover.isShown)
+
+    controller.toggle()
+    try await Task.sleep(for: .milliseconds(300))
+    #expect(popover.isShown)
+    controller.toggle()
+    for _ in 0..<30 where popover.isShown { try await Task.sleep(for: .milliseconds(20)) }
+    #expect(!popover.isShown)
 }
 
 @Test @MainActor func menuLabelUsesOnlyFirstAccountAndPreferencesPersist() throws {
