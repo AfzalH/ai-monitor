@@ -18,6 +18,6 @@ Always use Xcode automatic signing for distribution. Xcode can sign through Appl
    ```
 
 4. Confirm Developer ID Application, team 8TWJM99T9H, hardened runtime and both architectures. Replace the staged app in `dist/` with the exported bundle using `ditto`. Run `scripts/notarize.sh` with the existing Keychain profile. Preserve the signed bundle unchanged through submission and stapling.
-5. Require Apple acceptance, a valid stapled ticket and Gatekeeper acceptance. Publish the final ZIP and SHA-256 file to GitHub. Verify the downloaded ZIP against the checksum before updating Srizon. Run the website tests before pushing and check the live download link.
+5. Require Apple acceptance, a valid stapled ticket and Gatekeeper acceptance. Run `scripts/package-dmg.sh` with `uvx` and a local Developer ID Application identity for the outer disk image. Keep the inner app's Xcode signature intact. Require separate notarization, stapling, Gatekeeper and mounted-content checks for the DMG. Publish the DMG and its `.dmg.sha256` file to GitHub. Verify the downloaded DMG against the checksum before updating Srizon. Run the website tests before pushing and check the live download link.
 
 If export or notarization fails, keep the current stable download live and report the exact failure. Never substitute a development-signed build for a stable download.

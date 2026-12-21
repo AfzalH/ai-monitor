@@ -4,11 +4,11 @@ A native macOS menu bar app for multiple Claude, Codex through ChatGPT, OpenCode
 
 ## Install
 
-[Download QuotaBar for AI for macOS](https://github.com/AfzalH/ai-monitor/releases/download/v0.1.27/QuotaBar-for-AI-0.1.27.zip)
+[Download QuotaBar for AI for macOS](https://github.com/AfzalH/ai-monitor/releases/download/v0.1.27/QuotaBar-for-AI-0.1.27.dmg)
 
 Previously named AI Monitor. The current GitHub release is v0.1.27, build 28. The Mac App Store uses a separate version number.
 
-1. Download and unzip **QuotaBar-for-AI-0.1.27.zip**.
+1. Download and open **QuotaBar-for-AI-0.1.27.dmg**.
 2. Drag **QuotaBar for AI.app** into **Applications**.
 3. Open **QuotaBar for AI** and click the gauge icon in the menu bar to add your accounts.
 
@@ -94,15 +94,16 @@ The build script produces a universal Apple Silicon and Intel app with hardened 
 
 After switching from an ad-hoc build, macOS may ask for access to each saved account. Choose **Always Allow** for your trusted build to remember access across rebuilds with the same signing identity. Avoid `CODESIGN_IDENTITY=-` for regular use because ad-hoc signatures can trigger fresh prompts whenever the executable changes.
 
-To notarize a Developer ID Application build and produce a distributable ZIP:
+For direct distribution, use Xcode automatic Developer ID export as described in [AGENTS.md](AGENTS.md). With the exported app in `dist/`, run both steps to create a signed and notarized disk image. The second step requires `uvx` and a local Developer ID Application identity for signing the DMG.
 
 ```sh
 ./scripts/notarize.sh
+./scripts/package-dmg.sh
 ```
 
-This uses the existing `vBoard-Notary` Keychain profile. Override it with `NOTARY_PROFILE` if needed. Credentials remain in Keychain. The script submits the ZIP to Apple, waits for acceptance, staples the ticket to the app, verifies Gatekeeper acceptance, and rebuilds the ZIP with the ticket included. Outputs are `dist/QuotaBar-for-AI-<version>.zip` and its SHA-256 checksum.
+Both scripts use the existing `vBoard-Notary` Keychain profile. Override it with `NOTARY_PROFILE` if needed. The first script uses a ZIP to submit the app to Apple and staples the ticket to the app. To resume that step after a timeout, run `./scripts/notarize.sh SUBMISSION_ID` using the ID from `dist/notarization-submission.json`. Keep the submitted app unchanged.
 
-The submission ID is saved in `dist/notarization-submission.json`. If waiting times out, run `./scripts/notarize.sh SUBMISSION_ID` to resume without submitting again. Do not rebuild or modify the app between submission and stapling. A rebuild needs a new notarization submission.
+The second script builds a drag-to-Applications DMG around the stapled app, signs the image, submits it separately to Apple, and staples its ticket. Set `DMG_SIGNING_IDENTITY` to select a Developer ID Application identity. The script checks Gatekeeper acceptance and mounts the image to verify its contents. Publish `dist/QuotaBar-for-AI-<version>.dmg` and its `.dmg.sha256` checksum.
 
 Protocol research used the public [CodexBar provider documentation](https://github.com/steipete/CodexBar/tree/main/docs) and corresponding fetchers, with an independent implementation here. See [provider notes](docs/providers.md).
 
